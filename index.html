@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Договор-генератор · Курсомания</title>
+<style>
+  :root{
+    --black:#050505; --white:#f5f5f5; --cream:#f0e9d2;
+    --blue:#9ad1e2; --orange:#c35a0d; --line:#050505;
+    --mono:"JetBrains Mono","DejaVu Sans Mono",ui-monospace,Menlo,Consolas,monospace;
+    --grotesk:"Arial Black","Helvetica Neue",Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--black); color:var(--white);
+    font-family:var(--mono); font-size:14px; line-height:1.5;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:0 16px 80px}
+
+  /* ── HEADER ── */
+  header{border-bottom:2px solid var(--white);padding:18px 0 14px;margin-bottom:18px}
+  header .kicker{font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--blue)}
+  header h1{
+    font-family:var(--grotesk);font-weight:900;text-transform:uppercase;
+    font-size:clamp(20px,3.2vw,28px);line-height:1.05;margin:5px 0 2px;letter-spacing:.01em;
+  }
+  header .sub{font-size:12px;color:var(--white);opacity:.8;max-width:70ch}
+  header .sub b{color:var(--orange)}
+  header .howto{border-left:3px solid var(--orange);padding:2px 0 2px 14px;margin-top:12px;max-width:88ch;font-size:12px;line-height:1.65}
+  header .howto b{color:var(--cream)}
+  header .howto ol{margin:4px 0 0;padding-left:18px;color:var(--white);opacity:.8}
+  header .howto li{margin:2px 0}
+
+  /* ── LAYOUT ── */
+  /* два режима: заполняешь форму на всю ширину → жмёшь «Показать договор» */
+  .grid{display:block}
+  body:not(.doc) #previewPanel{display:none}
+  body.doc #formPanel{display:none}
+  body.doc header .howto{display:none}          /* в режиме договора инструкция не нужна */
+  body.doc header{padding-bottom:12px;margin-bottom:8px}
+  body.doc .doc-scroll{max-height:none;overflow:visible}
+  .backbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;position:sticky;top:0;z-index:6;background:var(--black);padding:10px 0}
+  .backbar .btn{flex:0 0 auto}
+  .backbar .note{font-size:11px;opacity:.5}
+
+  /* ── FORM PANEL ── */
+  .panel{border:2px solid var(--white);background:#0c0c0c}
+  .panel > .phead{
+    background:var(--white);color:var(--black);font-weight:900;text-transform:uppercase;
+    font-family:var(--grotesk);letter-spacing:.02em;font-size:13px;padding:8px 12px;
+    display:flex;justify-content:space-between;align-items:center
+  }
+  .phead .tag{font-family:var(--mono);font-weight:400;font-size:10px;letter-spacing:.2em;opacity:.6}
+  .section{border-top:2px solid #222}
+  .section:first-of-type{border-top:none}
+  .section > .shead{
+    cursor:pointer;user-select:none;padding:13px 18px;display:flex;gap:10px;align-items:center;
+    font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);
+    transition:background .12s
+  }
+  .section > .shead:hover{background:#131313}
+  .section > .shead .num{color:var(--orange);font-weight:700}
+  .section > .shead .chev{margin-left:auto;transition:transform .15s;color:var(--white);opacity:.5}
+  .section.collapsed > .shead .chev{transform:rotate(-90deg)}
+  .section .body{padding:2px 18px 20px}
+  .section.collapsed .body{display:none}
+
+  .row{margin:14px 0}
+  /* flex, а не grid: если соседнее поле спрятано data-show — видимое занимает всю ширину */
+  .row.two,.row.three{display:flex;flex-wrap:wrap;gap:12px}
+  .row.two > div,.row.three > div{flex:1 1 220px;min-width:0}
+  @media(max-width:520px){.row.two > div,.row.three > div{flex:1 1 100%}}
+  label.lbl{display:block;font-size:11px;letter-spacing:.06em;color:var(--white);opacity:.6;margin-bottom:5px;text-transform:uppercase}
+  input[type=text],input[type=email],input[type=tel],input[type=number],input[type=date],textarea,select{
+    width:100%;background:#141414;color:var(--white);border:1px solid #333;border-bottom:1px solid #4a4a4a;
+    font-family:var(--mono);font-size:13px;padding:9px 10px;border-radius:0;
+    transition:border-color .12s,background .12s
+  }
+  input::placeholder,textarea::placeholder{color:#5a5a5a}
+  input:hover,textarea:hover,select:hover{border-color:#4a4a4a;background:#181818}
+  /* textarea растёт под текст — внутренний скролл убран */
+  textarea{resize:none;overflow:hidden;min-height:74px;line-height:1.55;display:block}
+  input:focus,textarea:focus,select:focus{outline:none;background:#141414;border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+  .hint{font-size:10px;color:var(--white);opacity:.42;margin-top:4px;line-height:1.4}
+
+  .seg{display:flex;flex-wrap:wrap;gap:0;border:1px solid #3a3a3a}
+  .seg button{
+    flex:1 1 auto;background:var(--black);color:var(--white);border:none;border-right:1px solid #3a3a3a;
+    font-family:var(--mono);font-size:11px;padding:8px 6px;cursor:pointer;text-transform:uppercase;letter-spacing:.05em
+  }
+  .seg button:last-child{border-right:none}
+  .seg button.on{background:var(--orange);color:#fff;font-weight:700}
+
+  .check{display:flex;gap:10px;align-items:flex-start;margin:2px 0;cursor:pointer;padding:8px 10px;border:1px solid #262626;background:#101010;transition:border-color .12s,background .12s}
+  .check:hover{border-color:#3d3d3d;background:#151515}
+  .check:has(input:checked){border-color:var(--orange);background:#150f0b}
+  .check + .check{margin-top:7px}
+  /* поле-уточнение под галкой — с отступом, чтобы читалась вложенность */
+  .check + .row{padding-left:16px;margin-left:10px;border-left:1px solid #2c2c2c}
+  .check input{margin-top:2px;width:16px;height:16px;accent-color:var(--orange);flex:none}
+  .check span{font-size:12px;line-height:1.4}
+  .check span small{display:block;opacity:.5;font-size:10px;margin-top:2px}
+
+  /* stages */
+  .stage{border:1px solid #333;padding:12px 34px 12px 12px;margin:10px 0;background:#0a0a0a;position:relative}
+  .stage .srow{display:grid;grid-template-columns:1fr 120px 130px;gap:10px}
+  @media(max-width:640px){.stage .srow{grid-template-columns:1fr}}
+  /* этап без своей цены — вместо поля статичная пометка */
+  .stage .freecost{font-family:var(--mono);font-size:12px;color:var(--white);opacity:.5;border:1px dashed #333;background:#0e0e0e;padding:9px 10px}
+  .stage .del{position:absolute;top:8px;right:8px;background:none;border:1px solid #333;color:var(--orange);cursor:pointer;font-size:13px;line-height:1;width:22px;height:22px;padding:0}
+  .stage .del:hover{border-color:var(--orange);background:#1a0f0a}
+  .miniadd{background:none;border:1px dashed #555;color:var(--blue);width:100%;padding:9px;cursor:pointer;font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+  .miniadd:hover{border-color:var(--blue)}
+  .sum{display:flex;justify-content:space-between;font-size:12px;margin-top:8px;padding-top:8px;border-top:1px dashed #444}
+  .sum b{color:var(--orange)}
+
+  /* ── PREVIEW PANEL ── */
+  .doc-scroll{background:#fff;border:2px solid var(--white)}
+  #doc{background:#fff;color:#111;font-family:"Times New Roman",Georgia,serif;font-size:12px;line-height:1.5;padding:34px 40px}
+  #doc h2{font-size:13px;text-align:center;text-transform:uppercase;margin:18px 0 4px;font-weight:700}
+  #doc h3{font-size:12px;text-transform:uppercase;margin:16px 0 6px;font-weight:700}
+  #doc .center{text-align:center}
+  #doc .muted{color:#888}
+  #doc .top{display:flex;justify-content:space-between;font-size:12px;margin:10px 0 2px}
+  #doc p{margin:6px 0;text-align:justify}
+  #doc .cl{margin:5px 0;text-align:justify}
+  #doc table{width:100%;border-collapse:collapse;margin:8px 0;font-size:11px}
+  #doc th,#doc td{border:1px solid #333;padding:4px 6px;text-align:left;vertical-align:top}
+  #doc th{background:#eee}
+  #doc .sig{display:flex;justify-content:space-between;gap:30px;margin-top:26px;font-size:12px}
+  #doc .sig > div{flex:1}
+  #doc .sig .line{margin-top:34px;border-top:1px solid #111;padding-top:3px;font-size:10px;color:#555}
+  .req{white-space:pre-wrap;font-size:11px}
+
+  /* ── ACTIONS ── */
+  .actions{display:flex;flex-wrap:wrap;gap:8px;padding:12px;border-top:2px solid #222;background:#0c0c0c}
+  /* кнопка «показать договор» всегда под рукой — форма длинная */
+  #formPanel .actions{position:sticky;bottom:0;z-index:5;box-shadow:0 -14px 26px rgba(0,0,0,.85)}
+  .btn{
+    background:var(--orange);color:#fff;border:none;font-family:var(--mono);font-weight:700;
+    text-transform:uppercase;letter-spacing:.08em;font-size:12px;padding:11px 14px;cursor:pointer;flex:1 1 auto
+  }
+  .btn.sec{background:var(--black);color:var(--white);border:1px solid var(--white)}
+  .btn:hover{opacity:.9}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--blue);color:#000;padding:10px 20px;font-weight:700;font-size:12px;letter-spacing:.05em;opacity:0;transition:opacity .2s;pointer-events:none;z-index:99}
+  .toast.show{opacity:1}
+
+  .disclaimer{border:1px solid var(--orange);color:var(--cream);font-size:11px;padding:10px 12px;margin-top:16px;line-height:1.5}
+  .disclaimer b{color:var(--orange)}
+  footer{margin-top:26px;border-top:2px solid #222;padding-top:12px;font-size:11px;color:var(--white);opacity:.6;display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between}
+  footer a{color:var(--blue)}
+  .divider{color:var(--orange);letter-spacing:.3em}
+
+  /* print */
+  @media print{
+    body{background:#fff}
+    .wrap{max-width:none;padding:0}
+    header,#formPanel,.actions,.backbar,.disclaimer,footer,.toast{display:none!important}
+    .grid{display:block}
+    #previewPanel{display:block!important}
+    .doc-scroll{max-height:none;overflow:visible;border:none}
+    .panel > .phead{display:none}
+    #doc{padding:0;font-size:12pt}
+    #doc table{font-size:10pt}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="kicker">Курсомания /// Шаблон договора</div>
+    <div class="howto">
+      <b>Как пользоваться.</b>
+      <ol>
+        <li>Заполни поля сверху вниз. Что не нужно — просто оставь пустым.</li>
+        <li>Внизу нажми «Показать договор» — увидишь готовый текст целиком, с приложениями.</li>
+        <li>Оттуда забирай: «Скачать .doc» — доредактировать в Word, «Печать / PDF» — отправить как есть.</li>
+        <li>«Скачать мою версию» сохранит файл с твоими реквизитами и настройками. В следующий раз откроешь его — меняешь только проект и деньги.</li>
+        <li>Перед подписанием дай вычитать юристу.</li>
+      </ol>
+    </div>
+  </header>
+
+  <div class="grid">
+
+    <!-- ═══════════ FORM ═══════════ -->
+    <div id="formPanel">
+      <div class="panel">
+        <div class="phead">Конструктор <span class="tag">// заполни поля</span></div>
+
+        <!-- 0. Шапка -->
+        <div class="section" data-sec>
+          <div class="shead"><span class="num">00</span> Шапка договора <span class="chev">▾</span></div>
+          <div class="body">
+            <div class="row three">
+              <div><label class="lbl">№ договора</label><input type="text" data-f="number" placeholder="01/2026"></div>
+              <div><label class="lbl">Город</label><input type="text" data-f="city" placeholder="Москва"></div>
+              <div><label class="lbl">Дата</label><input type="date" data-f="date"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1. Исполнитель -->
+        <div class="section" data-sec>
+          <div class="shead"><span class="num">01</span> Исполнитель (вы) <span class="chev">▾</span></div>
+          <div class="body">
+            <div class="row">
+              <label class="lbl">Статус</label>
+              <div class="seg" data-seg="perfStatus">
+                <button data-v="self">Самозанятый</button>
+                <button data-v="ip">ИП</button>
+              </div>
+              <div class="hint" data-hint="perfStatus"></div>
+            </div>
+            <div class="row"><label class="lbl">ФИО полностью</label><input type="text" data-f="perfName" placeholder="Фамилия Имя Отчество"></div>
+            <div class="row two">
+              <div><label class="lbl">ИНН</label><input type="text" data-f="perfInn" placeholder="000000000000"></div>
+              <div data-show="ip"><label class="lbl">ОГРНИП</label><input type="text" data-f="perfOgrn" placeholder="000000000000000"></div>
+            </div>
+            <div class="row"><label class="lbl">Эл. почта для документов</label><input type="email" data-f="perfEmail" placeholder="ваша@почта.ру"><div class="hint">Документы с этого адреса имеют силу до обмена оригиналами.</div></div>
+            <div class="row"><label class="lbl">Реквизиты для оплаты</label><textarea data-f="perfReq" placeholder="р/с 000…&#10;Банк …, БИК …&#10;телефон"></textarea></div>
+          </div>
+        </div>
+
+        <!-- 2. Заказчик -->
+        <div class="section" data-sec>
+          <div class="shead"><span class="num">02</span> Заказчик <span class="chev">▾</span></div>
+          <div class="body">
+            <div class="row two">
+              <div><label class="lbl">Форма</label><input type="text" data-f="custForm" placeholder="ООО"><div class="hint">Впиши как в уставе: ООО, АО, ЗАО, ПАО, ИП, НКО…</div></div>
+              <div><label class="lbl">Наименование</label><input type="text" data-f="custName" placeholder="«Название компании»"></div>
+            </div>
+            <div class="row two">
+              <div><label class="lbl">В лице</label><input type="text" data-f="custRep" placeholder="ген. директора Фамилия И. О."></div>
+              <div><label class="lbl">Действует на основании</label><input type="text" data-f="custBasis" placeholder="Устава"></div>
+            </div>
+            <div class="row"><label class="lbl">Эл. почта для документов</label><input type="email" data-f="custEmail" placeholder="почта@компании.ру"></div>
+            <div class="row"><label class="lbl">Реквизиты</label><textarea data-f="custReq" placeholder="ИНН / КПП / ОГРН&#10;адрес&#10;р/с, банк, БИК"></textarea></div>
+          </div>
+        </div>
+
+        <!-- 3. Предмет -->
+        <div class="section" data-sec>
+          <div class="shead"><span class="num">03</span> Предмет: что делаем <span class="chev">▾</span></div>
+          <div class="body">
+            <div class="row"><label class="lbl">Название курса / проекта</label><input type="text" data-f="project" placeholder="«Название курса»"></div>
+            <div class="row">
+              <label class="lbl">Состав услуг</label>
+              <div data-scope="services"></div>
+              <div class="hint">Отметь, что входит. Попадёт в предмет и в приложение «Этапы».</div>
+            </div>
+            <div class="row" data-show="assemble"><label class="lbl">В чём собираем</label><input type="text" data-f="builder" placeholder="впиши сам"><div class="hint">Инструмент разработки — как есть у тебя. Пусто — в договор не попадёт.</div></div>
+            <div class="row">
+              <label class="lbl">Результат: что передаём</label>
+              <label class="check"><input type="checkbox" data-f="resScorm"><span>SCORM-пакет<small>для публикации на СДО заказчика</small></span></label>
+              <label class="check"><input type="checkbox" data-f="resSources"><span>Исходники<small>проект конструктора или файлы вёрстки</small></span></label>
+              <div class="row" data-show="src" style="margin:6px 0 0"><input type="text" data-f="resSrcNote" placeholder="проект iSpring / исходники HTML, CSS, JS"></div>
+              <div class="hint">Это идёт в п. 1.3 договора и в Приложение № 1 как результат работ.</div>
+            </div>
+            <div class="row"><label class="lbl">Своя формулировка (по желанию)</label><textarea data-f="subjectCustom" placeholder="Если хочешь описать предмет своими словами — заменит автосборку"></textarea></div>
+          </div>
+        </div>
+
+        <!-- 4. Этапы -->
+        <div class="section" data-sec>
+          <div class="shead"><span class="num">04</span> Этапы работы и стоимость <span class="chev">▾</span></div>
+          <div class="body">
+            <div data-scope="stages"></div>
+            <button class="miniadd" data-add="stage">+ добавить этап</button>
+            <div class="sum">Итого по этапам: <b data-total>0 ₽</b></div>
+            <div class="hint">Итог тянется в цену договора. Пусто — цена берётся из поля ниже.</div>
+          </div>
+        </div>
+
+        <!-- 5. Цена и оплата -->
+        <div class="section" data-sec>
+          <div class="shead"><span class="num">05</span> Цена и порядок расчётов <span class="chev">▾</span></div>
+          <div class="body">
+            <div class="row two">
+              <div><label class="lbl">Цена договора, ₽</label><input type="number" data-f="price" placeholder="150000"><div class="hint">Общая цена за весь объём. Считается сама из этапов. Правки сверх лимита сюда не входят — они по п. 4.3, отдельным счётом.</div></div>
+              <div><label class="lbl">НДС</label>
+                <div class="seg" data-seg="vat">
+                  <button data-v="none">Без НДС</button>
+                  <button data-v="incl">В т.ч. НДС</button>
+                </div>
+                <div class="hint" data-hint="vat"></div>
+              </div>
+            </div>
+            <label class="check"><input type="checkbox" data-f="prepayOn"><span>Есть предоплата<small>обычно выключено: компании платят по факту приёмки. Включай, если работаешь с новым заказчиком или проект длинный</small></span></label>
+            <div class="row two">
+              <div data-show="prepay"><label class="lbl">Предоплата, %</label><input type="number" data-f="prepay" placeholder="50" min="0" max="100"></div>
+              <div><label class="lbl">Срок оплаты, раб. дней</label><input type="number" data-f="payDays" placeholder="10"></div>
+            </div>
+            <label class="check"><input type="checkbox" data-f="payByStage"><span>Оплата поэтапно<small>каждый этап оплачивается после подписания акта по нему</small></span></label>
+          </div>
+        </div>
+
+        <!-- 6. Согласование и приёмка -->
+        <div class="section" data-sec>
+          <div class="shead"><span class="num">06</span> Согласование и приёмка <span class="chev">▾</span></div>
+          <div class="body">
+            <div class="row two">
+              <div><label class="lbl">Срок на приёмку акта, раб. дней</label><input type="number" data-f="acceptDays" placeholder="5"></div>
+              <div><label class="lbl">Ответ на запросы, раб. дней</label><input type="number" data-f="replyDays" placeholder="3"></div>
+            </div>
+            <label class="check"><input type="checkbox" data-f="silenceOk"><span>Молчание = согласие<small>нет ответа в срок приёмки — этап считается принятым</small></span></label>
+            <div class="hint">Тот самый пункт из поста про дедлайны. Дисциплинирует заказчика без скандала.</div>
+          </div>
+        </div>
+
+        <!-- 7. Правки -->
+        <div class="section" data-sec>
+          <div class="shead"><span class="num">07</span> Правки и доработки <span class="chev">▾</span></div>
+          <div class="body">
+            <div class="row two">
+              <div><label class="lbl">Кругов правок включено</label><input type="number" data-f="revRounds" placeholder="2"></div>
+              <div><label class="lbl">Сверх лимита</label>
+                <div class="seg" data-seg="revExtra">
+                  <button data-v="hour">₽ / час</button>
+                  <button data-v="round">₽ / круг</button>
+                </div>
+              </div>
+            </div>
+            <div class="row"><label class="lbl">Ставка за доп. правки, ₽</label><input type="number" data-f="revRate" placeholder="2000"></div>
+            <div class="row">
+              <label class="lbl">Правки принимаются</label>
+              <div class="seg" data-seg="revForm">
+                <button data-v="form">Единым файлом</button>
+                <button data-v="mail">Эл. почта</button>
+                <button data-v="any">Любым способом</button>
+              </div>
+              <div class="hint" data-hint="revForm"></div>
+            </div>
+            <div class="row" data-show="mail"><label class="lbl">На какую почту</label><input type="email" data-f="revEmail" placeholder="pravki@example.ru"></div>
+            <div class="row"><label class="lbl">Через что — канал</label><input type="text" data-f="revChannel" placeholder="общий файл в Google Docs"><div class="hint">Один канал = одна точка правды. Правки в других каналах к учёту не принимаются.</div></div>
+          </div>
+        </div>
+
+        <!-- 8. Права и прочее -->
+        <div class="section collapsed" data-sec>
+          <div class="shead"><span class="num">08</span> Права и прочее <span class="chev">▾</span></div>
+          <div class="body">
+            <label class="check"><input type="checkbox" data-f="rightsAfterPay" checked><span>Права переходят после полной оплаты<small>до оплаты исходники и права остаются у Исполнителя</small></span></label>
+            <label class="check"><input type="checkbox" data-f="subcontractors"><span>Можно привлекать подрядчиков<small>с письменного согласия Заказчика</small></span></label>
+            <label class="check"><input type="checkbox" data-f="appendix" checked><span>Приложить «Этапы работ» отдельным листом<small>спецификация услуг как Приложение № 1</small></span></label>
+            <label class="check"><input type="checkbox" data-f="act" checked><span>Приложить форму акта сдачи-приёмки</span></label>
+            <label class="check"><input type="checkbox" data-f="penalty"><span>Неустойка 0,1% в день<small>взаимно: за просрочку работ и за просрочку оплаты, максимум 10% от цены</small></span></label>
+            <div class="row two" style="margin-top:10px">
+              <div><label class="lbl">Срок действия до</label><input type="date" data-f="validTill"></div>
+              <div><label class="lbl">Экземпляров</label><input type="number" data-f="copies" placeholder="2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ACTIONS -->
+        <div class="actions">
+          <button class="btn" data-act="show">📄 Показать договор →</button>
+          <button class="btn sec" data-act="save">💾 Скачать мою версию</button>
+        </div>
+      </div>
+
+      <div class="disclaimer">
+        <b>Не юридическая консультация.</b> Это рабочий шаблон на базе реального договора на разработку онлайн-курса. Перед подписанием дайте вычитать юристу.
+      </div>
+    </div>
+
+    <!-- ═══════════ PREVIEW ═══════════ -->
+    <div id="previewPanel">
+      <div class="backbar">
+        <button class="btn sec" data-act="back">← Вернуться к форме</button>
+        <span class="note">Кнопки скачивания — внизу договора</span>
+      </div>
+      <div class="panel">
+        <div class="phead">Договор <span class="tag">// проверь и скачай</span></div>
+        <div class="doc-scroll"><div id="doc"></div></div>
+        <div class="actions">
+          <button class="btn" data-act="word">⬇ Скачать .doc</button>
+          <button class="btn sec" data-act="print">🖨 Печать / PDF</button>
+          <button class="btn sec" data-act="copy">⧉ Копировать текст</button>
+          <button class="btn sec" data-act="save">💾 Скачать мою версию</button>
+        </div>
+      </div>
+      <div class="disclaimer">
+        <b>Не юридическая консультация.</b> Это рабочий шаблон на базе реального договора на разработку онлайн-курса. Перед подписанием дайте вычитать юристу.
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    <span>Бесплатный инструмент от каналов <a href="https://t.me/mania_course" target="_blank" rel="noopener">Курсомания</a> и <a href="https://t.me/devochkikodyat" target="_blank" rel="noopener">Девочки вайбкодят</a>.</span>
+    <span>Перешли этот файл коллеге.</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script id="saved-state" type="application/json">null</script>
+<script>
+/* ═══════════════════════════════════════════════
+   ДАННЫЕ (конфиг отдельно от логики)
+   ═══════════════════════════════════════════════ */
+const CONFIG = {
+  services: [
+    {id:'content',  label:'Сбор контента',   desc:'контента нет или он сырой — собираем, структурируем, дописываем'},
+    {id:'script',   label:'Создание сценария курса',             desc:'поэкранная разбивка: что на каждом экране — текст, изображения, интерактивы, проверочные задания'},
+    {id:'visual',   label:'Подготовка визуальной концепции',     desc:'дизайн-система и оформление базовых экранов: теория, практика, обратная связь; шрифты, цвета, попапы'},
+    {id:'demo',     label:'Подготовка демо-версии',              desc:'рабочий прототип до 5 экранов в дизайне заказчика'},
+    {id:'assemble', label:'Сборка курса в конструкторе',         desc:'финальная сборка, тестирование и отладка'},
+    {id:'code',     label:'Сборка на HTML / CSS / JS',           desc:'вёрстка курса кодом, без конструктора'},
+  ],
+  hints: {
+    perfStatus: {
+      self:'Плательщик НПД. Основание — «применяет спец. режим НПД». НДС нет. Чек уходит заказчику после каждой поступившей оплаты.',
+      ip:'Действуете как ИП. Укажите ОГРНИП. НДС — по вашей системе (обычно УСН — без НДС).'
+    },
+    vat:{ none:'Для самозанятых и УСН — этот вариант.', incl:'Если вы на ОСНО и платите НДС.' },
+    revForm:{
+      form:'Все замечания — в одном файле за круг. Меньше всего хаоса, так же сделано в реальном ТЗ.',
+      mail:'Правки принимаются письмом на конкретный адрес. Всё, что мимо, — не круг правок.',
+      any:'Максимально мягко — любым способом. Рискуете правками голосом в час ночи.'
+    }
+  },
+  /* этап под каждую услугу: галка в составе услуг — этап в разделе 03 */
+  stageTpl: {
+    content: {name:'Сбор контента',                            result:'Согласованный текстовый контент курса',              fmt:'', term:'5 раб. дней'},
+    script:  {name:'Разработка сценария курса',                result:'Согласованный сценарий курса',                       fmt:'', term:'5 раб. дней'},
+    visual:  {name:'Разработка визуальной концепции',          result:'Согласованная дизайн-система и оформление базовых экранов курса', fmt:'', term:'7 раб. дней'},
+    demo:    {name:'Сборка демо-версии (до 5 экранов)',        result:'Согласованная демо-версия курса',                    fmt:'', term:'1 раб. день'},
+    assemble:{name:'Сборка курса в конструкторе (финальная)',  result:'Собранный курс, передан на тестирование Заказчику',  fmt:'', term:'7 раб. дней'},
+    code:    {name:'Вёрстка курса на HTML / CSS / JS',         result:'Собранный курс, передан на тестирование Заказчику',  fmt:'', term:'7 раб. дней'}
+  },
+  defaults: {
+    number:'', city:'', date:'',
+    perfStatus:'self', perfName:'', perfInn:'', perfOgrn:'', perfEmail:'', perfReq:'',
+    custForm:'ООО', custName:'', custRep:'', custBasis:'Устава', custEmail:'', custReq:'',
+    project:'', services:['content','script','visual','demo','assemble'], subjectCustom:'',
+    builder:'', resScorm:true, resSources:true, resSrcNote:'',
+    stages:[
+      {svc:'content',  name:'Сбор контента', result:'Согласованный текстовый контент курса', fmt:'', term:'5 раб. дней', qty:'', cost:''},
+      {svc:'script',   name:'Разработка сценария курса', result:'Согласованный сценарий курса', fmt:'', term:'5 раб. дней', qty:'', cost:''},
+      {svc:'visual',   name:'Разработка визуальной концепции', result:'Согласованная дизайн-система и оформление базовых экранов курса', fmt:'', term:'7 раб. дней', qty:'', cost:''},
+      {svc:'demo',     name:'Сборка демо-версии (до 5 экранов)', result:'Согласованная демо-версия курса', fmt:'', term:'1 раб. день', qty:'', cost:''},
+      {svc:'assemble', name:'Сборка курса в конструкторе (финальная)', result:'Собранный курс, передан на тестирование Заказчику', fmt:'', term:'7 раб. дней', qty:'', cost:''},
+      /* финальный этап не тарифицируется отдельно: правки в рамках лимита уже в цене договора */
+      {svc:'final',    name:'Тестирование, правки в рамках Договора и передача пакета', result:'Переданный SCORM-пакет и исходники', fmt:'', term:'1 раб. день', qty:'', cost:'', free:true}
+    ],
+    price:'', vat:'none', prepayOn:false, prepay:'50', payDays:'10', payByStage:false,
+    acceptDays:'5', replyDays:'3', silenceOk:true,
+    revRounds:'2', revExtra:'hour', revRate:'', revForm:'form', revEmail:'', revChannel:'',
+    rightsAfterPay:true, subcontractors:false, appendix:true, act:true, penalty:false,
+    validTill:'', copies:'2'
+  }
+};
+
+/* ═══════════════════════════════════════════════
+   СОСТОЯНИЕ
+   ═══════════════════════════════════════════════ */
+let S = structuredClone(CONFIG.defaults);
+(function initState(){
+  try{
+    const raw = document.getElementById('saved-state').textContent.trim();
+    if(raw && raw!=='null'){ S = Object.assign(structuredClone(CONFIG.defaults), JSON.parse(raw)); }
+  }catch(e){}
+})();
+
+/* ═══════════════════════════════════════════════
+   УТИЛИТЫ
+   ═══════════════════════════════════════════════ */
+const $ = s=>document.querySelector(s);
+const $$ = s=>[...document.querySelectorAll(s)];
+const esc = t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const nfmt = n=>{ n=Number(n)||0; return n.toLocaleString('ru-RU'); };
+const gap = (v,ph)=> v && String(v).trim() ? esc(v) : `<span class="muted">${ph}</span>`;
+function ruDate(iso){ if(!iso) return null; const [y,m,d]=iso.split('-'); const mm=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря']; return `«${d}» ${mm[+m-1]} ${y} г.`; }
+/* «2 (два) круга» — одной строкой, используется и в договоре, и в приложении */
+function revRoundsText(){
+  const r=Number(S.revRounds)||0;
+  return r ? `${r} (${rubWords(r)}) круг${plural(r,'','а','ов')}` : '____ кругов';
+}
+/* этап без отдельной цены (правки/передача пакета) */
+function isFree(st){ return !!(st && (st.free || st.svc==='final')); }
+function stagesTotal(){ return S.stages.reduce((a,s)=>a+(isFree(s)?0:(Number(s.cost)||0)),0); }
+function effPrice(){ const t=stagesTotal(); return t>0 ? t : (Number(S.price)||0); }
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('show'),1800); }
+
+/* ═══════════════════════════════════════════════
+   РЕНДЕР ФОРМЫ (динамические части)
+   ═══════════════════════════════════════════════ */
+function renderServices(){
+  const box = $('[data-scope="services"]'); box.innerHTML='';
+  CONFIG.services.forEach(sv=>{
+    const on = S.services.includes(sv.id);
+    const l=document.createElement('label'); l.className='check';
+    l.innerHTML=`<input type="checkbox" ${on?'checked':''}><span>${esc(sv.label)}<small>${esc(sv.desc)}</small></span>`;
+    l.querySelector('input').addEventListener('change',e=>{
+      if(e.target.checked){ if(!S.services.includes(sv.id)) S.services.push(sv.id); }
+      else S.services = S.services.filter(x=>x!==sv.id);
+      syncStagesWithServices();
+      renderStages();
+      render();
+    });
+    box.appendChild(l);
+  });
+}
+
+/* ── услуги ⇄ этапы ───────────────────────────── */
+function svcOrder(id){
+  if(id==='final') return 999;
+  const i = CONFIG.services.findIndex(s=>s.id===id);
+  return i<0 ? 998 : i;               // ручные этапы — перед финальным
+}
+/* этап «нетронутый», если пользователь в нём ничего не менял */
+function stagePristine(st){
+  const t = CONFIG.stageTpl[st.svc];
+  if(!t) return false;
+  return !st.cost && !st.qty && !st.fmt && st.name===t.name && st.result===t.result && st.term===t.term;
+}
+function syncStagesWithServices(){
+  // снятая галка убирает этап, только если в нём ничего не заполнено
+  S.stages = S.stages.filter(st =>
+    !st.svc || st.svc==='final' || S.services.includes(st.svc) || !stagePristine(st)
+  );
+  // поставленная галка добавляет этап на своё место по порядку
+  CONFIG.services.forEach(sv=>{
+    if(!S.services.includes(sv.id)) return;
+    if(S.stages.some(st=>st.svc===sv.id)) return;
+    const t = CONFIG.stageTpl[sv.id]; if(!t) return;
+    const st = {svc:sv.id, name:t.name, result:t.result, fmt:'', term:t.term, qty:'', cost:''};
+    let pos = S.stages.findIndex(x=>svcOrder(x.svc) > svcOrder(sv.id));
+    if(pos<0) pos = S.stages.length;
+    S.stages.splice(pos,0,st);
+  });
+}
+function renderStages(){
+  const box = $('[data-scope="stages"]'); box.innerHTML='';
+  S.stages.forEach((st,i)=>{
+    const d=document.createElement('div'); d.className='stage';
+    d.innerHTML=`
+      <button type="button" class="del" title="удалить этап">✕</button>
+      <div class="row"><label class="lbl">Этап ${i+1} — название</label><input type="text" data-k="name" value="${esc(st.name)}" placeholder="Сценарий"></div>
+      <div class="row two">
+        <div><label class="lbl">Результат</label><input type="text" data-k="result" value="${esc(st.result)}" placeholder="Что заказчик получает"></div>
+        <div><label class="lbl">В каком виде передаём</label><input type="text" data-k="fmt" value="${esc(st.fmt||'')}" placeholder="впиши сам"></div>
+      </div>
+      <div class="srow">
+        <div><label class="lbl">Срок</label><input type="text" data-k="term" value="${esc(st.term)}" placeholder="до 15.09"></div>
+        <div><label class="lbl">Кол-во</label><input type="text" data-k="qty" value="${esc(st.qty||'')}" placeholder="1 шт"></div>
+        ${isFree(st)
+          /* правки отдельной строкой не тарифицируются — они уже в цене договора */
+          ? `<div><label class="lbl">Стоимость, ₽</label><div class="freecost">входит в цену</div></div>`
+          : `<div><label class="lbl">Стоимость, ₽</label><input type="number" data-k="cost" value="${esc(st.cost)}" placeholder="50000"></div>`}
+      </div>${isFree(st)?`<div class="hint">Правки в рамках лимита входят в цену Договора. Сверх лимита — п. 4.3, оплачиваются отдельно и в итог не попадают.</div>`:''}`;
+    d.querySelector('.del').addEventListener('click',()=>{
+      const gone = S.stages.splice(i,1)[0];
+      // услуга остаётся отмеченной, но этап руками удалён — не возвращаем его обратно
+      if(gone && gone.svc && gone.svc!=='final') S.services = S.services.filter(x=>x!==gone.svc);
+      renderServices(); renderStages(); render();
+    });
+    d.querySelectorAll('[data-k]').forEach(inp=>inp.addEventListener('input',e=>{ S.stages[i][e.target.dataset.k]=e.target.value; render(); }));
+    box.appendChild(d);
+  });
+  $('[data-total]').textContent = nfmt(stagesTotal())+' ₽';
+}
+
+/* ═══════════════════════════════════════════════
+   СБОРКА ТЕКСТА ДОГОВОРА
+   ═══════════════════════════════════════════════ */
+function performerIntro(){
+  const name = S.perfName || '____________________';
+  if(S.perfStatus==='ip')
+    return `Индивидуальный предприниматель ${esc(name)}${S.perfOgrn?`, ОГРНИП ${esc(S.perfOgrn)}`:''}${S.perfInn?`, ИНН ${esc(S.perfInn)}`:''}, именуем${femEnding(name)} в дальнейшем «Исполнитель»`;
+  return `${esc(name)}, применяющ${isFem(name)?'ая':'ий'} специальный налоговый режим «Налог на профессиональный доход»${S.perfInn?`, ИНН ${esc(S.perfInn)}`:''}, именуем${femEnding(name)} в дальнейшем «Исполнитель»`;
+}
+/* грубая эвристика пола по отчеству/фамилии (\b не работает с кириллицей) */
+function isFem(name){
+  return /(вна|кызы)(\s|$)/i.test(name||'') || /(ова|ева|ина|ая|ская)(\s|$)/i.test((name||'').split(/\s+/)[0]||'');
+}
+function femEnding(name){ return isFem(name) ? 'ая' : 'ый'; }
+const FORM_FULL = {
+  'ООО':'Общество с ограниченной ответственностью',
+  'АО':'Акционерное общество',
+  'ЗАО':'Закрытое акционерное общество',
+  'ПАО':'Публичное акционерное общество',
+  'АНО':'Автономная некоммерческая организация',
+  'ИП':'Индивидуальный предприниматель'
+};
+function customerIntro(){
+  const form = (S.custForm||'').trim();
+  const name = S.custName || '____________________';
+  const isIP = /^(ИП|Индивидуальный предприниматель)$/i.test(form);
+  const full = FORM_FULL[form.toUpperCase()];
+  const head = isIP ? `Индивидуальный предприниматель ${esc(name)}`
+    : full ? `${esc(full)} ${esc(name)} (${esc(form)} ${esc(name)})`
+    : form ? `${esc(form)} ${esc(name)}`
+    : `${gap('', 'организационно-правовая форма')} ${esc(name)}`;
+  const rep = isIP ? '' :
+    `, в лице ${gapText(S.custRep,'____________')}, действующего на основании ${gapText(S.custBasis,'Устава')}`;
+  // Заказчик — всегда организация или ИП, физлиц не оформляем
+  const gender = isIP ? femEnding(S.custName) : (/^(АНО|НКО|АССОЦИАЦ|ОРГАНИЗАЦ)/i.test(form) ? 'ая' : 'ое');
+  return `${head}${rep}, именуем${gender} в дальнейшем «Заказчик»`;
+}
+function isCustOrg(){ return !/^(ИП|Индивидуальный предприниматель)$/i.test((S.custForm||'').trim()); }
+function gapText(v,ph){ return v&&v.trim()?esc(v):ph; }
+
+function resultText(){
+  const parts=[];
+  if(S.resScorm) parts.push('SCORM-пакет');
+  if(S.resSources) parts.push(`исходные файлы курса${S.resSrcNote?` (${esc(S.resSrcNote)})`:(S.builder?` (проект ${esc(S.builder)})`:'')}`);
+  return parts.join(' и ');
+}
+/* «передан» / «переданы»: множественное, если два пункта или только исходники */
+function resultPassed(){ return (S.resScorm && S.resSources) || (!S.resScorm && S.resSources) ? 'переданы' : 'передан'; }
+function subjectText(){
+  if(S.subjectCustom.trim()) return esc(S.subjectCustom);
+  const proj = S.project ? `для онлайн-курса ${esc(S.project)}` : 'для онлайн-курса';
+  const list = CONFIG.services.filter(s=>S.services.includes(s.id)).map(s=>{
+    let l = s.label.toLowerCase();
+    if(s.id==='assemble' && S.builder) l += ` (${esc(S.builder)})`;
+    return l;
+  });
+  const svc = list.length? ` В состав Услуг входит: ${list.join('; ')}.` : '';
+  /* галка «сбор контента» снята — заказчик даёт готовый контент,
+     который Исполнитель перерабатывает в сценарий (если этап сценария выбран) */
+  const noContent = !S.services.includes('content')
+    ? (S.services.includes('script')
+        ? ' Услуги оказываются на основании готового контента (материалов), предоставленного Заказчиком; Исполнитель перерабатывает предоставленный контент в сценарий курса. Сбор и подготовка контента в состав Услуг не входят.'
+        : ' Услуги оказываются на основании готового контента (материалов), предоставленного Заказчиком. Сбор и подготовка контента в состав Услуг не входят.')
+    : '';
+  return `Заказчик поручает, а Исполнитель принимает на себя обязательства по оказанию услуг по подготовке и созданию контента ${proj} (далее — «Услуги»).${svc}${noContent} Состав и сроки этапов определяются Приложением № 1 к настоящему Договору.`;
+}
+
+function buildDoc(){
+  const P=effPrice();
+  const vat = S.vat==='incl' ? ', в том числе НДС 20%' : ', НДС не облагается (спец. режим)';
+  const prepay = S.prepayOn ? (Number(S.prepay)||0) : 0;
+  let html='';
+
+  // header
+  html+=`<div class="center" style="font-weight:700">ДОГОВОР № ${gap(S.number,'____')}</div>`;
+  html+=`<div class="center">на оказание услуг по подготовке контента онлайн-курса</div>`;
+  html+=`<div class="top"><span>${gap(S.city,'г. ____________')}</span><span>${ruDate(S.date)||'«___» __________ 20__ г.'}</span></div>`;
+  html+=`<p>${performerIntro()}, с одной стороны, и ${customerIntro()}, с другой стороны, далее совместно именуемые «Стороны», заключили настоящий Договор о нижеследующем:</p>`;
+
+  // 1 subject
+  html+=`<h3>1. Предмет договора</h3><p>1.1. ${subjectText()}</p>`;
+  const R = resultText();
+  html+=`<p>1.2. Результат оказания Услуг: ${R?`Заказчику ${resultPassed()} ${R}. Результат передаётся по каналам сети Интернет.`:'результат работ в объёме и составе, согласованных Сторонами в Приложении № 1. Результат передаётся по каналам сети Интернет.'}</p>`;
+  html+=`<p>1.3. Услуги считаются оказанными после подписания Сторонами Акта сдачи-приёмки услуг.</p>`;
+  if(S.perfStatus==='self') html+=`<p>1.4. Исполнитель применяет специальный налоговый режим «Налог на профессиональный доход» (ФЗ от 27.11.2018 № 422-ФЗ). НДФЛ Заказчиком не начисляется и не удерживается. По факту поступления каждой оплаты Исполнитель формирует и передаёт Заказчику чек в сроки, установленные ФЗ № 422-ФЗ. Исполнитель письменно уведомляет Заказчика в течение 3 дней в случае снятия с учёта как плательщика НПД.</p>`;
+
+  // 2 price
+  html+=`<h3>2. Цена договора и порядок расчётов</h3>`;
+  html+=`<p>2.1. Цена Договора составляет ${P?`<b>${nfmt(P)} (${rubWords(P)}) руб.</b>`:'____________ руб.'}${vat} и является общей за весь объём Услуг.${stagesTotal()>0?' Распределение цены по этапам приведено в Приложении № 1.':''} Цена включает ${revRoundsText()} правок по каждому результату; отдельной строкой правки не тарифицируются. Правки сверх указанного количества в цену Договора не входят и оплачиваются в порядке п. 4.3.</p>`;
+  if(prepay>0) html+=`<p>2.2. Заказчик вносит предоплату ${prepay}% — ${P?nfmt(Math.round(P*prepay/100)):'____'} руб. — в течение ${gap(S.payDays,'__')} раб. дней с даты подписания Договора. Остаток оплачивается по факту приёмки${S.payByStage?' соответствующего этапа':''}.</p>`;
+  else html+=`<p>2.2. Оплата производится по факту оказания Услуг${S.payByStage?' поэтапно':''} в течение ${gap(S.payDays,'__')} раб. дней после подписания Акта${S.payByStage?' по этапу':''}.</p>`;
+  if(S.perfReq) html+=`<p>2.3. Оплата — на реквизиты Исполнителя: <span class="req">${esc(S.perfReq)}</span></p>`;
+
+  // 3 acceptance
+  html+=`<h3>3. Порядок сдачи и приёмки</h3>`;
+  html+=`<p>3.1. По завершении${S.payByStage?' каждого этапа':' работ'} Исполнитель направляет результат и Акт сдачи-приёмки. Заказчик в течение ${gap(S.acceptDays,'__')} раб. дней подписывает Акт либо направляет мотивированный отказ с перечнем недостатков.</p>`;
+  if(S.silenceOk) html+=`<p>3.2. Если в указанный срок Заказчик не подписал Акт и не направил мотивированный отказ, Услуги${S.payByStage?' по этапу':''} считаются принятыми, а Акт — подписанным Заказчиком.</p>`;
+  html+=`<p>3.${S.silenceOk?'3':'2'}. На запросы, необходимые для оказания Услуг, Стороны отвечают друг другу в течение ${gap(S.replyDays,'__')} раб. дней.</p>`;
+
+  // 4 revisions
+  html+=`<h3>4. Правки и доработки</h3>`;
+  html+=`<p>4.1. В цену Договора входит ${revRoundsText()} правок по каждому результату. Круг — единый согласованный перечень замечаний. Работы по внесению этих правок отдельно не оплачиваются и в Приложении № 1 самостоятельной стоимости не имеют.</p>`;
+  const chan = S.revChannel && S.revChannel.trim() ? esc(S.revChannel.trim()) : null;
+  const rf = {
+    form: `единым файлом замечаний за круг${chan?` — ${chan}`:''}`,
+    mail: `в письменном виде на адрес электронной почты ${S.revEmail?esc(S.revEmail):(S.perfEmail?esc(S.perfEmail):'____________')}${chan?` (${chan})`:''}`,
+    any:  `любым согласованным способом${chan?` — ${chan}`:''}`
+  }[S.revForm];
+  html+=`<p>4.2. Правки принимаются ${rf}. Все замечания фиксируются в едином документе с указанием пункта задания или сценария, к которому они относятся. Замечания, направленные иным способом или не относящиеся к согласованному ранее заданию, кругом правок не считаются и рассматриваются как новая задача.</p>`;
+  const extra = S.revExtra==='hour'?'час':'круг';
+  html+=`<p>4.3. Правки сверх указанного в п. 4.1 количества, а также замечания, признанные новой задачей, в цену Договора не входят и оплачиваются дополнительно${S.revRate?` — ${nfmt(S.revRate)} руб. за ${extra}`:` по ставке ____ руб. за ${extra}`}. Объём и стоимость таких работ Стороны согласуют письменно до начала их выполнения; оплата производится на основании отдельного счёта и акта.</p>`;
+
+  // 5 rights
+  html+=`<h3>5. Права на результат</h3>`;
+  html+= S.rightsAfterPay
+    ? `<p>5.1. Исключительные права на результаты переходят к Заказчику после полной оплаты. До оплаты исходные материалы и права остаются у Исполнителя.</p>`
+    : `<p>5.1. Права на результаты переходят к Заказчику по мере подписания Актов.</p>`;
+  if(S.subcontractors) html+=`<p>5.2. Исполнитель вправе привлекать третьих лиц с предварительного письменного согласия Заказчика, отвечая за их работу как за свою.</p>`;
+
+  // 6 obligations / responsibility (compact)
+  html+=`<h3>6. Ответственность и форс-мажор</h3>`;
+  html+=`<p>6.1. За неисполнение обязательств Стороны отвечают по законодательству РФ.</p>`;
+  let n6=2;
+  if(S.penalty){
+    html+=`<p>6.${n6++}. За нарушение срока оказания Услуг Заказчик вправе требовать неустойку 0,1% от стоимости соответствующего этапа за каждый день просрочки, но не более 10% от цены Договора. За нарушение срока оплаты Исполнитель вправе требовать неустойку 0,1% от подлежащей оплате суммы за каждый день просрочки, но не более 10% от цены Договора. Неустойка начисляется с момента предъявления письменной претензии.</p>`;
+  }
+  html+=`<p>6.${n6++}. Исполнитель не несёт ответственности за просрочку, вызванную несвоевременным предоставлением Заказчиком материалов, информации или согласований по этапам.</p>`;
+  html+=`<p>6.${n6}. Стороны освобождаются от ответственности при обстоятельствах непреодолимой силы, уведомив другую Сторону в течение 5 дней. При их действии свыше 3 месяцев любая Сторона вправе расторгнуть Договор.</p>`;
+
+  // 7 term
+  html+=`<h3>7. Срок действия, изменение и расторжение</h3>`;
+  html+=`<p>7.1. Договор вступает в силу с даты подписания и действует до ${S.validTill?ruDate(S.validTill):'полного исполнения обязательств Сторонами'}.</p>`;
+  html+=`<p>7.2. Изменения оформляются письменно и подписываются обеими Сторонами. Договор может быть расторгнут по соглашению Сторон; оплаченные и принятые этапы возврату не подлежат.</p>`;
+  html+=`<p>7.3. Споры разрешаются переговорами с обязательным досудебным претензионным порядком. Срок рассмотрения претензии — 30 календарных дней с даты получения. При недостижении согласия спор передаётся в суд в порядке, установленном законодательством РФ.</p>`;
+  const em = [S.perfEmail&&`от Исполнителя — ${esc(S.perfEmail)}`, S.custEmail&&`от Заказчика — ${esc(S.custEmail)}`].filter(Boolean).join('; ');
+  html+=`<p>7.4. Договор, приложения, дополнительные соглашения и Акты сдачи-приёмки, переданные по электронной почте, имеют юридическую силу до момента обмена оригиналами при условии направления с адресов${em?`: ${em}`:', указанных в разделе 8 Договора'}.</p>`;
+  html+=`<p>7.5. Договор составлен в ${gap(S.copies,'2')} экземплярах равной юридической силы.</p>`;
+
+  // signatures / requisites
+  html+=`<h3>8. Реквизиты и подписи сторон</h3>`;
+  html+=`<div class="sig">
+    <div><b>ИСПОЛНИТЕЛЬ</b><br><span class="req">${gap(S.perfName,'ФИО')}${S.perfInn?'\nИНН '+esc(S.perfInn):''}${S.perfOgrn&&S.perfStatus==='ip'?'\nОГРНИП '+esc(S.perfOgrn):''}${S.perfEmail?'\ne-mail: '+esc(S.perfEmail):''}${S.perfReq?'\n'+esc(S.perfReq):''}</span><div class="line">подпись / ${esc(lastFirst(S.perfName))}</div></div>
+    <div><b>ЗАКАЗЧИК</b><br><span class="req">${S.custForm?esc(S.custForm)+' ':''}${gap(S.custName,'наименование')}${S.custEmail?'\ne-mail: '+esc(S.custEmail):''}${S.custReq?'\n'+esc(S.custReq):''}</span><div class="line">подпись${isCustOrg()?' / М.П.':''}</div></div>
+  </div>`;
+
+  // Appendix 1 — stages
+  if(S.appendix){
+    html+=`<div style="page-break-before:always"></div>`;
+    html+=`<h2>Приложение № 1</h2><div class="center muted">к Договору № ${gap(S.number,'____')} от ${ruDate(S.date)||'«___» ______ 20__ г.'}</div>`;
+    html+=`<h3 class="center">Спецификация: этапы работ</h3>`;
+    html+=`<table><tr><th>№</th><th>Этап / услуга</th><th>Результат</th><th>Кол-во</th><th>Срок</th><th>Стоимость, ₽</th></tr>`;
+    if(S.stages.length) S.stages.forEach((st,i)=>{
+      const res = (st.result||'') + (st.fmt?` (${st.fmt})`:'');   // формат передачи вписывает Исполнитель
+      const c = isFree(st) ? 'входит в цену Договора' : (st.cost?nfmt(st.cost):'');
+      html+=`<tr><td>${i+1}</td><td>${gap(st.name,'—')}</td><td>${esc(res)}</td><td>${esc(st.qty||'')}</td><td>${esc(st.term||'')}</td><td>${c}</td></tr>`;
+    });
+    else html+=`<tr><td colspan="6" class="muted">этапы не заданы</td></tr>`;
+    html+=`<tr><th colspan="5" style="text-align:right">ИТОГО ЦЕНА ДОГОВОРА</th><th>${nfmt(effPrice())} ₽</th></tr></table>`;
+    html+=`<p><b>Цена Договора</b> является общей и включает все этапы, указанные в настоящем Приложении, а также ${revRoundsText()} правок по каждому результату. Правки сверх этого количества в цену Договора не входят и оплачиваются дополнительно в порядке п. 4.3 Договора.</p>`;
+    if(R) html+=`<p><b>Результат работ:</b> ${R}. Результат передаётся по каналам сети Интернет.</p>`;
+    if(S.services.includes('code')) html+=`<p><b>Требования к технологии:</b> курс реализуется на HTML5 с использованием HTML, CSS, JavaScript. Разработка на Flash не допускается.</p>`;
+    else if(S.builder) html+=`<p><b>Инструмент разработки:</b> ${esc(S.builder)}. Курс реализуется на HTML5; разработка на Flash не допускается.</p>`;
+    html+=`<p><b>Сроки</b> указаны без учёта времени на согласование со стороны Заказчика. Работы начинаются с момента подписания Договора обеими Сторонами.</p>`;
+    html+=`<div class="sig"><div class="line">Исполнитель</div><div class="line">Заказчик</div></div>`;
+  }
+
+  // Appendix 2 — act
+  if(S.act){
+    html+=`<div style="page-break-before:always"></div>`;
+    html+=`<h2>Приложение № 2</h2><div class="center muted">к Договору № ${gap(S.number,'____')} от ${ruDate(S.date)||'«___» ______ 20__ г.'}</div>`;
+    html+=`<h3 class="center">Акт сдачи-приёмки услуг</h3>`;
+    html+=`<p>${gap(S.city,'г. ____')}, ${'«___» __________ 20__ г.'}</p>`;
+    html+=`<p>Исполнитель сдал, а Заказчик принял услуги по Договору № ${gap(S.number,'____')} по курсу ${gap(S.project,'____________')} на сумму ${effPrice()?nfmt(effPrice())+' руб.':'____ руб.'}${vat}.${R?` Заказчику ${resultPassed()} ${R}.`:''} Услуги оказаны в полном объёме, в срок и с надлежащим качеством. Стороны претензий друг к другу не имеют.</p>`;
+    html+=`<div class="sig"><div class="line">Исполнитель / подпись</div><div class="line">Заказчик / подпись</div></div>`;
+  }
+
+  return html;
+}
+function lastFirst(fio){ if(!fio) return '____'; const p=fio.trim().split(/\s+/); return p[0]+(p[1]?' '+p[1][0]+'.':'')+(p[2]?p[2][0]+'.':''); }
+function plural(n,one,few,many){ n=Math.abs(n)%100; const n1=n%10; if(n>10&&n<20)return many; if(n1>1&&n1<5)return few; if(n1===1)return one; return many; }
+/* число прописью (муж. род; тысячи — жен.), до миллиардов */
+function rubWords(n){
+  n=Math.floor(Math.abs(Number(n)||0));
+  if(n===0) return 'ноль';
+  const om=['','один','два','три','четыре','пять','шесть','семь','восемь','девять'];
+  const of=['','одна','две','три','четыре','пять','шесть','семь','восемь','девять'];
+  const t10=['десять','одиннадцать','двенадцать','тринадцать','четырнадцать','пятнадцать','шестнадцать','семнадцать','восемнадцать','девятнадцать'];
+  const tens=['','','двадцать','тридцать','сорок','пятьдесят','шестьдесят','семьдесят','восемьдесят','девяносто'];
+  const hund=['','сто','двести','триста','четыреста','пятьсот','шестьсот','семьсот','восемьсот','девятьсот'];
+  const scales=[['','',''],['тысяча','тысячи','тысяч'],['миллион','миллиона','миллионов'],['миллиард','миллиарда','миллиардов']];
+  function triplet(num,fem){
+    const w=[]; const h=Math.floor(num/100), t=Math.floor((num%100)/10), o=num%10;
+    if(h) w.push(hund[h]);
+    if(t===1){ w.push(t10[o]); }
+    else { if(t) w.push(tens[t]); if(o) w.push(fem?of[o]:om[o]); }
+    return w.join(' ');
+  }
+  const parts=[]; let sc=0; let x=n;
+  const chunks=[];
+  while(x>0){ chunks.push(x%1000); x=Math.floor(x/1000); }
+  for(let i=chunks.length-1;i>=0;i--){
+    const c=chunks[i]; if(!c) continue;
+    const fem = i===1;
+    parts.push(triplet(c,fem));
+    const forms=scales[i]; if(forms[0]){
+      const n1=c%10,n2=Math.floor((c%100)/10);
+      const form = (n2===1)?forms[2] : (n1===1)?forms[0] : (n1>=2&&n1<=4)?forms[1] : forms[2];
+      parts.push(form);
+    }
+  }
+  return parts.join(' ').replace(/\s+/g,' ').trim();
+}
+
+/* ═══════════════════════════════════════════════
+   ГЛАВНЫЙ РЕНДЕР
+   ═══════════════════════════════════════════════ */
+function syncInputs(){
+  // простые поля
+  $$('[data-f]').forEach(el=>{
+    const k=el.dataset.f;
+    if(el.type==='checkbox'){ el.checked=!!S[k]; }
+    else if(el.tagName==='INPUT'||el.tagName==='TEXTAREA'){ if(document.activeElement!==el) el.value=S[k]??''; }
+  });
+  // сегменты
+  $$('[data-seg]').forEach(seg=>{
+    const k=seg.dataset.seg;
+    seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===S[k]));
+  });
+  // условная видимость
+  const SHOW = {
+    ip:       S.perfStatus==='ip',
+    assemble: S.services.includes('assemble'),
+    src:      !!S.resSources,
+    prepay:   !!S.prepayOn,
+    mail:     S.revForm==='mail'
+  };
+  $$('[data-show]').forEach(el=>{ el.style.display = SHOW[el.dataset.show] ? '' : 'none'; });
+  // подсказки
+  $$('[data-hint]').forEach(h=>{
+    const grp=h.dataset.hint, key=S[grp];
+    h.textContent = (CONFIG.hints[grp]&&CONFIG.hints[grp][key])||'';
+  });
+  // цена авто
+  const pi=$('[data-f="price"]'); if(pi && document.activeElement!==pi && stagesTotal()>0) pi.value=stagesTotal();
+  growAll();
+}
+/* textarea растёт под содержимое — чтобы ничего не скроллилось внутри поля */
+function grow(el){
+  if(!el || el.tagName!=='TEXTAREA') return;
+  if(!el.offsetParent && document.activeElement!==el) return;  // спрятано — посчитаем при раскрытии
+  el.style.height='auto';
+  el.style.height=Math.max(el.scrollHeight+2,74)+'px';
+}
+function growAll(root){ (root||document).querySelectorAll('textarea').forEach(grow); }
+function render(){
+  $('[data-total]').textContent=nfmt(stagesTotal())+' ₽';
+  syncInputs();
+  $('#doc').innerHTML=buildDoc();
+}
+
+/* ═══════════════════════════════════════════════
+   СОБЫТИЯ
+   ═══════════════════════════════════════════════ */
+function bind(){
+  $$('[data-f]').forEach(el=>{
+    const k=el.dataset.f, ev = el.type==='checkbox'?'change':'input';
+    el.addEventListener(ev,()=>{ S[k]= el.type==='checkbox'?el.checked:el.value; render(); });
+  });
+  $$('[data-seg]').forEach(seg=>{
+    seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ S[seg.dataset.seg]=b.dataset.v; render(); }));
+  });
+  $$('[data-sec] .shead').forEach(h=>h.addEventListener('click',()=>{
+    h.parentElement.classList.toggle('collapsed');
+    growAll(h.parentElement);
+  }));
+  $('[data-add="stage"]').addEventListener('click',()=>{ S.stages.push({name:'',result:'',fmt:'',term:'',qty:'',cost:''}); renderStages(); render(); });
+  $$('[data-act]').forEach(b=>b.addEventListener('click',()=>actions[b.dataset.act]()));
+}
+
+/* ═══════════════════════════════════════════════
+   ЭКСПОРТ
+   ═══════════════════════════════════════════════ */
+const actions = {
+  /* форма ⇄ готовый договор */
+  show(){ document.body.classList.add('doc'); window.scrollTo({top:0,behavior:'smooth'}); },
+  back(){ document.body.classList.remove('doc'); window.scrollTo({top:0,behavior:'smooth'}); },
+  print(){ window.print(); },
+  copy(){
+    const tmp=$('#doc').innerText;
+    navigator.clipboard.writeText(tmp).then(()=>toast('Текст договора скопирован')).catch(()=>toast('Не вышло скопировать'));
+  },
+  word(){
+    const head=`<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><style>
+      body{font-family:'Times New Roman',serif;font-size:12pt;line-height:1.5}
+      h2{font-size:13pt;text-align:center} h3{font-size:12pt;text-transform:uppercase}
+      table{border-collapse:collapse;width:100%} td,th{border:1px solid #333;padding:4px 6px;font-size:10pt}
+      .center{text-align:center}.muted{color:#777}.req{white-space:pre-wrap}.top{display:flex;justify-content:space-between}
+      .sig{display:flex;justify-content:space-between;gap:30px;margin-top:26px}.sig>div{width:47%}.line{margin-top:34px;border-top:1px solid #000;font-size:9pt}
+    </style></head><body>`;
+    const blob=new Blob(['﻿',head, $('#doc').innerHTML, '</body></html>'],{type:'application/msword'});
+    dl(blob, fname('doc'));
+    toast('Файл .doc скачан');
+  },
+  save(){
+    document.getElementById('saved-state').textContent = JSON.stringify(S);
+    const wasDoc = document.body.classList.contains('doc');
+    document.body.classList.remove('doc');          // сохранённый файл открывается на форме
+    const html='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+    if(wasDoc) document.body.classList.add('doc');
+    dl(new Blob([html],{type:'text/html'}), fname('html'));
+    toast('Твоя версия сохранена');
+  }
+};
+function fname(ext){ const n=(S.project||'договор').replace(/[^\wа-яё0-9]+/gi,'_').slice(0,40); return `договор_${n||'курс'}.${ext}`; }
+function dl(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1500); }
+
+/* ═══════════════════════════════════════════════
+   СТАРТ
+   ═══════════════════════════════════════════════ */
+renderServices();
+renderStages();
+bind();
+render();
+</script>
+</body>
+</html>
